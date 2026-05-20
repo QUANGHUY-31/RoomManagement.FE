@@ -1,73 +1,185 @@
-# React + TypeScript + Vite
+# 🏠 RoomManagement — Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Ứng dụng quản lý phòng trọ xây dựng bằng **React + TypeScript + Vite**, hỗ trợ hai vai trò người dùng: **Admin** và **Staff (Người thuê)**.
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## 📋 Mục lục
 
-## React Compiler
+- [Tính năng](#-tính-năng)
+- [Tech Stack](#-tech-stack)
+- [Cấu trúc dự án](#-cấu-trúc-dự-án)
+- [Cài đặt & Chạy dự án](#-cài-đặt--chạy-dự-án)
+- [Biến môi trường](#-biến-môi-trường)
+- [Phân quyền](#-phân-quyền)
+- [Các trang chính](#-các-trang-chính)
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+---
 
-## Expanding the ESLint configuration
+## ✨ Tính năng
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+### 👑 Admin
+- **Dashboard** — Thống kê tổng quan: số phòng, hợp đồng, doanh thu theo tháng/năm với biểu đồ cột và đường.
+- **Quản lý phòng** — Xem danh sách, thêm phòng mới, xem chi tiết, xoá phòng.
+- **Quản lý người thuê (Tenants)** — Xem và thêm người thuê.
+- **Quản lý hợp đồng** — Tạo, xem chi tiết, theo dõi trạng thái hợp đồng.
+- **Quản lý hoá đơn** — Tạo hoá đơn (điện, nước, dịch vụ), theo dõi trạng thái thanh toán.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+### 👤 Người thuê (Staff)
+- **Phòng của tôi** — Xem thông tin phòng đang thuê.
+- **Hợp đồng của tôi** — Xem chi tiết hợp đồng hiện tại.
+- **Hoá đơn của tôi** — Tra cứu lịch sử hoá đơn và trạng thái thanh toán.
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+---
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## 🛠 Tech Stack
+
+| Công nghệ | Phiên bản | Mục đích |
+|---|---|---|
+| React | 19 | UI Framework |
+| TypeScript | ~6.0 | Type safety |
+| Vite | 8 | Build tool & dev server |
+| Tailwind CSS | 4 | Styling |
+| React Router DOM | 7 | Routing & phân quyền |
+| Axios | 1.x | HTTP client |
+| React Hook Form | 7 | Quản lý form |
+| Recharts | 3 | Biểu đồ dashboard |
+| shadcn/ui + Radix UI | — | Component library |
+| Lucide React | — | Icon |
+
+---
+
+## 📁 Cấu trúc dự án
+
+```
+src/
+├── api/
+│   └── axiosClient.ts        # Axios instance, interceptor JWT
+├── components/
+│   ├── auth/
+│   │   ├── ProtectedRoute.tsx  # Bảo vệ route chưa đăng nhập
+│   │   └── RequireRole.tsx     # Phân quyền theo role
+│   ├── common/
+│   │   └── Layout.tsx          # Layout chính với sidebar
+│   └── ui/                     # shadcn/ui components
+├── modals/
+│   ├── AddRoomModal.tsx
+│   ├── AddTenantModal.tsx
+│   ├── CreateContractModal.tsx
+│   ├── CreateBillModal.tsx
+│   └── DeleteRoomModal.tsx
+├── pages/
+│   ├── Auth/                   # Login, Register
+│   ├── Dashboard/              # Thống kê (Admin)
+│   ├── Rooms/                  # Danh sách & chi tiết phòng
+│   ├── Tenants/                # Quản lý người thuê (Admin)
+│   ├── Contracts/              # Danh sách & chi tiết hợp đồng
+│   ├── Bills/                  # Quản lý hoá đơn
+│   └── Users/                  # My Room, My Contract, My Bill
+├── services/
+│   ├── authService.ts
+│   ├── roomService.ts
+│   ├── tenantService.ts
+│   ├── contractService.ts
+│   ├── billService.ts
+│   └── dashboardService.ts
+├── types/                      # TypeScript interfaces
+└── router.tsx                  # Cấu hình routes
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+---
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## 🚀 Cài đặt & Chạy dự án
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+### Yêu cầu
+
+- **Node.js** >= 18
+- **npm** >= 9
+
+### Các bước
+
+```bash
+# 1. Clone repository
+git clone https://github.com/your-username/RoomManagement.FE.git
+cd RoomManagement.FE
+
+# 2. Cài đặt dependencies
+npm install
+
+# 3. Tạo file biến môi trường
+cp .env.example .env
+# Chỉnh sửa .env theo hướng dẫn bên dưới
+
+# 4. Chạy development server
+npm run dev
 ```
+
+Ứng dụng sẽ chạy tại: `http://localhost:5173`
+
+### Scripts
+
+| Lệnh | Mô tả |
+|---|---|
+| `npm run dev` | Chạy development server |
+| `npm run build` | Build production |
+| `npm run preview` | Preview bản build |
+| `npm run lint` | Kiểm tra linting |
+
+---
+
+## 🔧 Biến môi trường
+
+Tạo file `.env` tại thư mục gốc:
+
+```env
+VITE_API_BASE_URL=http://localhost:5000/api
+```
+
+> Mặc định API được cấu hình tại `http://localhost:5000/api`. Đảm bảo backend đang chạy trước khi khởi động frontend.
+
+---
+
+## 🔐 Phân quyền
+
+Ứng dụng sử dụng **JWT Token** lưu trong `localStorage` và hệ thống phân quyền theo role:
+
+| Role | Quyền truy cập |
+|---|---|
+| `Admin` | Dashboard, Rooms, Tenants, Contracts, Bills |
+| `Staff` | My Room, My Contract, My Bill |
+
+- Người dùng chưa đăng nhập sẽ bị chuyển hướng về `/login`.
+- Người dùng truy cập trang không có quyền sẽ bị chuyển về `/rooms`.
+- Token hết hạn (HTTP 401) sẽ tự động đăng xuất và redirect về `/login`.
+
+---
+
+## 🗺 Các trang chính
+
+| Route | Mô tả | Role |
+|---|---|---|
+| `/login` | Đăng nhập | Public |
+| `/register` | Đăng ký | Public |
+| `/dashboard` | Thống kê tổng quan | Admin |
+| `/rooms` | Danh sách phòng | Admin, Staff |
+| `/rooms/:id` | Chi tiết phòng | Admin, Staff |
+| `/tenants` | Quản lý người thuê | Admin |
+| `/contracts` | Danh sách hợp đồng | Admin, Staff |
+| `/contracts/:id` | Chi tiết hợp đồng | Admin, Staff |
+| `/bills` | Quản lý hoá đơn | Admin, Staff |
+| `/my-room` | Phòng của tôi | Staff |
+| `/my-contract` | Hợp đồng của tôi | Staff |
+| `/my-bill` | Hoá đơn của tôi | Staff |
+
+---
+
+## 🔗 Backend
+
+Dự án này yêu cầu backend API đang chạy. Xem repository backend tại:  
+👉 **[RoomManagement — Backend]**
+
+---
+
+## 📄 Licence
+
+MIT
