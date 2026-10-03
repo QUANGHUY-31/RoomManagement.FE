@@ -31,14 +31,14 @@ export default function MyContract() {
 
         const tenants = r.primaryTenant
           ? [
-              r.primaryTenant,
+            r.primaryTenant,
 
-              ...(r.tenants || []).filter(
-                (tenant: any) =>
-                  tenant.id !==
-                  r.primaryTenant?.id
-              ),
-            ]
+            ...(r.tenants || []).filter(
+              (tenant: any) =>
+                tenant.id !==
+                r.primaryTenant?.id
+            ),
+          ]
           : r.tenants || [];
 
         const mapped: ContractDetailModel = {
@@ -125,11 +125,10 @@ export default function MyContract() {
           </h2>
 
           <div
-            className={`px-3 py-1 rounded border text-sm font-medium ${
-              contract.isActive
+            className={`px-3 py-1 rounded border text-sm font-medium ${contract.isActive
                 ? "bg-green-50 text-green-700 border-green-200"
                 : "bg-neutral-100 text-neutral-600 border-neutral-200"
-            }`}
+              }`}
           >
             {contract.isActive
               ? "Đang hiệu lực"
@@ -195,10 +194,10 @@ export default function MyContract() {
             Đến:{" "}
             {contract.endDate
               ? new Date(
-                  contract.endDate
-                ).toLocaleDateString(
-                  "vi-VN"
-                )
+                contract.endDate
+              ).toLocaleDateString(
+                "vi-VN"
+              )
               : "—"}
           </div>
         </div>
@@ -302,10 +301,10 @@ export default function MyContract() {
 
                   {tenant.id ===
                     primaryTenant.id && (
-                    <div className="inline-flex px-2 py-0.5 mt-1 rounded bg-blue-50 text-blue-700 text-xs font-medium">
-                      Người đại diện
-                    </div>
-                  )}
+                      <div className="inline-flex px-2 py-0.5 mt-1 rounded bg-blue-50 text-blue-700 text-xs font-medium">
+                        Người đại diện
+                      </div>
+                    )}
                 </div>
 
                 <div>
@@ -326,6 +325,16 @@ export default function MyContract() {
                   <div className="font-medium text-neutral-900">
                     {tenant.cccd}
                   </div>
+                </div>
+                <div className="mt-6 col-span-3">
+                  <h3 className="font-medium mb-3">Điều khoản hợp đồng</h3>
+                  <ul className="space-y-2 text-sm text-neutral-600">
+                    <li>• Thanh toán tiền thuê trước ngày 5 hàng tháng</li>
+                    <li>• Không gây ồn ào sau 22h00</li>
+                    <li>• Không được chuyển nhượng hoặc cho thuê lại</li>
+                    <li>• Thông báo trước 1 tháng khi muốn chấm dứt hợp đồng</li>
+                    <li>• Chịu trách nhiệm bảo quản tài sản trong phòng</li>
+                  </ul>
                 </div>
               </div>
             )

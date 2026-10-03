@@ -166,7 +166,7 @@ export default function Register() {
               !confirmPassword ||
               passwordMismatch
             }
-            className="w-full py-3 rounded-xl bg-neutral-900 text-white font-medium hover:bg-black transition-colors disabled:opacity-50 cursor-pointer"
+            className="w-full py-3 rounded-xl bg-neutral-900 text-white font-medium hover:bg-black transition-colors cursor-pointer"
           >
             {loading ? "Đang đăng ký..." : "Đăng ký"}
           </button>

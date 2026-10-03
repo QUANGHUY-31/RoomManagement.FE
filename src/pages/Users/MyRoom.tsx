@@ -212,20 +212,7 @@ export default function MyRoom() {
           <h2 className="text-neutral-900 text-3xl font-semibold">
             Phòng {room.roomNumber}
           </h2>
-
-          <div
-            className={`px-3 py-1 rounded border text-sm font-medium ${
-              room.status === "Occupied"
-                ? "bg-green-50 text-green-700 border-green-200"
-                : "bg-blue-50 text-blue-700 border-blue-200"
-            }`}
-          >
-            {room.status === "Occupied"
-              ? "Đã thuê"
-              : "Trống"}
-          </div>
         </div>
-
         <p className="text-neutral-600">
           {room.description}
         </p>
