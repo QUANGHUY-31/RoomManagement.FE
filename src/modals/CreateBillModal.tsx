@@ -147,7 +147,7 @@ export function CreateBillModal({ open, onOpenChange, onBillCreated }: CreateBil
                       required: "Bắt buộc",
                       min: { value: 0, message: "Phải ≥ 0" },
                     })}
-                    placeholder="100"
+                    placeholder="Nhập chỉ số cũ"
                     className="w-full px-4 py-2 border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-neutral-900"
                   />
                   {errors.electricityOld && (
@@ -165,7 +165,7 @@ export function CreateBillModal({ open, onOpenChange, onBillCreated }: CreateBil
                       required: "Bắt buộc",
                       min: { value: 0, message: "Phải ≥ 0" },
                     })}
-                    placeholder="150"
+                    placeholder="Nhập chỉ số mới"
                     className="w-full px-4 py-2 border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-neutral-900"
                   />
                   {errors.electricityNew && (
