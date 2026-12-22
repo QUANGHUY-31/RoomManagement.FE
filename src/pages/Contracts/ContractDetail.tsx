@@ -1,86 +1,73 @@
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { useParams, Link } from "react-router-dom";
 import { ArrowLeft, FileText, User, Users, Calendar, Home } from "lucide-react";
 import { useEffect, useState } from "react";
-import { getContractDetail, updateEndContract } from "../../services/contractService";
-import type { ContractDetailModel } from "../../types/contract";
+import { apiError } from "../../api/apiError";
+import { Button } from "../../components/ui/button";
+import { EditContractTenantsModal } from "../../modals/EditContractTenantsModal";
+import { EndContractModal } from "../../modals/EndContractModal";
+import { getContractDetail } from "../../services/contractService";
+import { getRoomDetail, getRooms } from "../../services/roomService";
+import type { ContractDetailResponse } from "../../types/contract";
+import type { RoomListResponse } from "../../types/room";
 
 export default function ContractDetail() {
   const { id } = useParams();
-  const navigate = useNavigate();
-  const [contract, setContract] = useState<ContractDetailModel | null>(null);
-  const [loading, setLoading] = useState(true);
+  if (!id) return <p className="p-8">Không tìm thấy hợp đồng.</p>;
+  return <ContractDetailScreen key={id} id={id} />;
+}
+
+function ContractDetailScreen({ id }: { id: string }) {
+  const [detail, setDetail] = useState<ContractDetailResponse | null>(null);
+  const [room, setRoom] = useState<Pick<RoomListResponse, "status" | "maxOccupancy"> | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [ending, setEnding] = useState(false);
-  const [endError, setEndError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [reloading, setReloading] = useState(false);
+  const [dialog, setDialog] = useState<"edit" | "end" | null>(null);
 
   useEffect(() => {
-    if (!id) {
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-    setError(null);
-
+    let current = true;
     getContractDetail(id)
-      .then((res) => {
-        const r = res.data;
-        const tenants = r.primaryTenant
-          ? [
-              r.primaryTenant,
-              ...(r.tenants || []).filter((tenant) => tenant.id !== r.primaryTenant?.id),
-            ]
-          : r.tenants || [];
-
-        const mapped: ContractDetailModel = {
-          id: r.id,
-          roomNumber: r.room?.roomNumber || "",
-          roomPrice: r.room?.price || 0,
-          tenants,
-          primaryTenant: r.primaryTenant || tenants[0] || { id: 0, name: 'N/A', phone: 'N/A' },
-          startDate: r.startDate,
-          endDate: r.endDate,
-          isActive: r.status === "Active",
-        };
-
-        setContract(mapped);
-        setLoading(false);
-      })
-      .catch((err) => {
-        console.error("Error fetching contract detail:", err);
-        setError("Không thể tải dữ liệu hợp đồng. Vui lòng kiểm tra kết nối backend.");
-        setLoading(false);
+      .then(({ data }) => { if (current) setDetail(data); })
+      .catch((failure: unknown) => {
+        if (current) setError(apiError(failure, "Không tải được chi tiết hợp đồng."));
       });
+    return () => { current = false; };
   }, [id]);
 
-  const handleEndContract = async () => {
-    if (!contract || !id) return;
-    
-    const confirmed = window.confirm("Bạn chắc chắn muốn kết thúc hợp đồng này?");
-    if (!confirmed) return;
-
-    setEnding(true);
-    setEndError(null);
-
+  async function refresh(roomId: number | undefined, loadRoomList: boolean) {
+    setReloading(true);
+    setError(null);
     try {
-      await updateEndContract(parseInt(id));
-      alert("Hợp đồng đã được kết thúc thành công");
-      navigate("/contracts");
-    } catch (err) {
-      console.error("Error ending contract:", err);
-      setEndError("Không thể kết thúc hợp đồng. Vui lòng kiểm tra lại.");
+      const reloadRoom = async () => {
+        if (loadRoomList) {
+          const rooms = await getRooms();
+          setRoom(rooms.find((item) => item.id === roomId) ?? null);
+        } else if (roomId !== undefined) {
+          setRoom(await getRoomDetail(roomId));
+        }
+      };
+      const loads = await Promise.allSettled([getContractDetail(id).then(({ data }) => setDetail(data)), reloadRoom()]);
+      const failure = loads.find((result) => result.status === "rejected");
+      if (failure) setError(apiError(failure.reason, "Không tải lại được thông tin hợp đồng hoặc phòng."));
     } finally {
-      setEnding(false);
+      setReloading(false);
     }
+  }
+
+  if (!detail) return error
+    ? <p className="p-8 text-red-700" role="alert">{error}</p>
+    : <p className="p-8" role="status">Đang tải hợp đồng…</p>;
+
+  const primaryTenant = detail.primaryTenant ?? detail.tenants?.[0];
+  const contract = {
+    ...detail,
+    roomNumber: detail.room?.roomNumber ?? "—",
+    roomPrice: detail.room?.price ?? 0,
+    tenants: primaryTenant
+      ? [primaryTenant, ...(detail.tenants ?? []).filter((tenant) => tenant.id !== primaryTenant.id)]
+      : detail.tenants ?? [],
+    isActive: detail.status === "Active",
   };
-
-  if (loading) return <div className="p-8">Đang tải...</div>;
-
-  if (error) return <div className="p-8 text-red-600">{error}</div>;
-
-  if (!contract) return <div className="p-8">Không tìm thấy hợp đồng.</div>;
-
-  const primaryTenant = contract.tenants[0];
 
   return (
     <div className="p-8">
@@ -104,6 +91,13 @@ export default function ContractDetail() {
           </div>
         </div>
         <p className="text-neutral-600">Thông tin chi tiết hợp đồng thuê phòng</p>
+        {success && <p role="status" className="mt-2 text-sm text-green-700">{success}</p>}
+        {reloading && <p role="status" className="mt-2 text-sm text-neutral-600">Đang tải lại hợp đồng và phòng…</p>}
+        {error && (
+          <p role="alert" className="mt-2 text-sm text-red-700">
+            {error} <button type="button" className="underline" onClick={() => void refresh(detail.room?.id, !contract.isActive)}>Tải lại</button>
+          </p>
+        )}
       </div>
 
       {/* INFO contracts */}
@@ -117,6 +111,7 @@ export default function ContractDetail() {
           </div>
           <div className="text-2xl font-semibold text-neutral-900 mb-1">Phòng {contract.roomNumber}</div>
           <div className="text-sm text-neutral-600">{contract.roomPrice.toLocaleString('vi-VN')}₫/tháng</div>
+          {room && <Link to="/rooms" className="text-sm text-neutral-600 underline">{room.status === "Empty" ? "Trống" : "Đã thuê"}</Link>}
         </div>
 
         <div className="bg-white p-6 rounded-lg border border-neutral-200">
@@ -137,7 +132,9 @@ export default function ContractDetail() {
             </div>
             <div className="text-sm text-neutral-600">Số người thuê</div>
           </div>
-          <div className="text-2xl font-semibold text-neutral-900">{contract.tenants.length} người</div>
+          <div className="text-2xl font-semibold text-neutral-900">
+            {contract.tenants.length}{room ? `/${room.maxOccupancy}` : ""} người
+          </div>
         </div>
       </div>
 
@@ -151,17 +148,17 @@ export default function ContractDetail() {
         <div className="grid grid-cols-3 gap-6">
           <div>
             <div className="text-sm text-neutral-600 mb-1">Họ tên</div>
-            <div className="font-medium text-neutral-900">{primaryTenant.name}</div>
+            <div className="font-medium text-neutral-900">{primaryTenant?.name ?? "—"}</div>
           </div>
 
           <div>
             <div className="text-sm text-neutral-600 mb-1">Số điện thoại</div>
-            <div className="font-medium text-neutral-900">{primaryTenant.phone}</div>
+            <div className="font-medium text-neutral-900">{primaryTenant?.phone ?? "—"}</div>
           </div>
 
           <div>
             <div className="text-sm text-neutral-600 mb-1">CCCD</div>
-            <div className="font-medium text-neutral-900">{primaryTenant.cccd}</div>
+            <div className="font-medium text-neutral-900">{primaryTenant?.cccd ?? "—"}</div>
           </div>
         </div>
       </div>
@@ -181,7 +178,7 @@ export default function ContractDetail() {
               <div>
                 <div className="text-sm text-neutral-600 mb-1">Họ tên</div>
                 <div className="font-medium text-neutral-900">{tenant.name}</div>
-                {tenant.id === primaryTenant.id && (
+                {tenant.id === primaryTenant?.id && (
                   <div className="inline-flex px-2 py-0.5 mt-1 rounded bg-blue-50 text-blue-700 text-xs font-medium">
                     Người đại diện
                   </div>
@@ -210,20 +207,32 @@ export default function ContractDetail() {
 
       {/* ACTION */}
       {contract.isActive && (
-        <div className="mt-6">
-          {endError && (
-            <div className="mb-4 p-3 bg-red-50 text-red-700 rounded-lg border border-red-200">
-              {endError}
-            </div>
-          )}
-          <button 
-            onClick={handleEndContract}
-            disabled={ending}
-            className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:bg-red-400 transition-colors disabled:cursor-not-allowed"
-          >
-            {ending ? "Đang xử lý..." : "Kết thúc hợp đồng"}
-          </button>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Button type="button" variant="outline" disabled={reloading || !!error}
+            onClick={() => { setSuccess(null); setDialog("edit"); }}>
+            Sửa thành viên và gia hạn
+          </Button>
+          <Button type="button" variant="destructive" disabled={reloading || !!error}
+            onClick={() => { setSuccess(null); setDialog("end"); }}>
+            Kết thúc hợp đồng
+          </Button>
         </div>
+      )}
+
+      {dialog === "edit" && (
+        <EditContractTenantsModal id={contract.id} onClose={() => setDialog(null)} onSaved={() => {
+          setDialog(null);
+          setSuccess("Đã lưu thành viên và thời hạn hợp đồng.");
+          void refresh(detail.room?.id, false);
+        }} />
+      )}
+      {dialog === "end" && (
+        <EndContractModal id={contract.id} onClose={() => setDialog(null)} onEnded={(endDate) => {
+          setDialog(null);
+          setDetail({ ...detail, status: "Ended", endDate });
+          setSuccess("Đã kết thúc hợp đồng.");
+          void refresh(detail.room?.id, true);
+        }} />
       )}
 
     </div>

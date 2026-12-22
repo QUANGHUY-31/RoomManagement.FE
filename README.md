@@ -1,6 +1,6 @@
 # 🏠 RoomManagement — Frontend
 
-Ứng dụng quản lý phòng trọ xây dựng bằng **React + TypeScript + Vite**, hỗ trợ hai vai trò người dùng: **Admin** và **Staff (Người thuê)**.
+Ứng dụng quản lý phòng trọ xây dựng bằng **React + TypeScript + Vite**, hỗ trợ hai vai trò người dùng: **Admin** và **Tenant (Người thuê)**.
 
 ---
 
@@ -25,7 +25,7 @@
 - **Quản lý hợp đồng** — Tạo, xem chi tiết, theo dõi trạng thái hợp đồng.
 - **Quản lý hoá đơn** — Tạo hoá đơn (điện, nước, dịch vụ), theo dõi trạng thái thanh toán.
 
-### 👤 Người thuê (Staff)
+### 👤 Người thuê (Tenant)
 - **Phòng của tôi** — Xem thông tin phòng đang thuê.
 - **Hợp đồng của tôi** — Xem chi tiết hợp đồng hiện tại.
 - **Hoá đơn của tôi** — Tra cứu lịch sử hoá đơn và trạng thái thanh toán.
@@ -146,11 +146,11 @@ VITE_API_BASE_URL=http://localhost:5000/api
 | Role | Quyền truy cập |
 |---|---|
 | `Admin` | Dashboard, Rooms, Tenants, Contracts, Bills |
-| `Staff` | My Room, My Contract, My Bill |
+| `Tenant` | My Room, My Contract, My Bill |
 
 - Người dùng chưa đăng nhập sẽ bị chuyển hướng về `/login`.
-- Người dùng truy cập trang không có quyền sẽ bị chuyển về `/rooms`.
-- Token hết hạn (HTTP 401) sẽ tự động đăng xuất và redirect về `/login`.
+- Khi mở trang ngoài quyền, Admin được đưa về `/dashboard` và Tenant về `/my-room`.
+- Phiên hết hạn hoặc dùng vai trò cũ cần đăng nhập lại để nhận JWT mới.
 
 ---
 
@@ -161,15 +161,17 @@ VITE_API_BASE_URL=http://localhost:5000/api
 | `/login` | Đăng nhập | Public |
 | `/register` | Đăng ký | Public |
 | `/dashboard` | Thống kê tổng quan | Admin |
-| `/rooms` | Danh sách phòng | Admin, Staff |
-| `/rooms/:id` | Chi tiết phòng | Admin, Staff |
+| `/rooms` | Danh sách phòng | Admin |
+| `/rooms/:id` | Chi tiết phòng | Admin |
 | `/tenants` | Quản lý người thuê | Admin |
-| `/contracts` | Danh sách hợp đồng | Admin, Staff |
-| `/contracts/:id` | Chi tiết hợp đồng | Admin, Staff |
-| `/bills` | Quản lý hoá đơn | Admin, Staff |
-| `/my-room` | Phòng của tôi | Staff |
-| `/my-contract` | Hợp đồng của tôi | Staff |
-| `/my-bill` | Hoá đơn của tôi | Staff |
+| `/contracts` | Danh sách hợp đồng | Admin |
+| `/contracts/:id` | Chi tiết hợp đồng | Admin |
+| `/bills` | Quản lý hoá đơn | Admin |
+| `/bills/:id` | Chi tiết hóa đơn | Admin |
+| `/my-room` | Phòng của tôi | Tenant |
+| `/my-contract` | Hợp đồng của tôi | Tenant |
+| `/my-bill` | Hoá đơn của tôi và thanh toán online | Tenant |
+| `/payment-result` | Kết quả thanh toán VNPAY | Tenant |
 
 ---
 

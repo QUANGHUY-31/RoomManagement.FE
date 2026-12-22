@@ -1,15 +1,17 @@
 import { Navigate, Outlet } from "react-router-dom";
+import { getSession, homePath } from "../../services/session";
+import type { UserRole } from "../../types/auth";
 
-type Props = {
-  role: string;
-};
+export function RoleHome() {
+  const session = getSession();
+  return <Navigate to={session ? homePath(session.role) : "/login"} replace />;
+}
 
-export default function RequireRole({ role }: Props) {
-  const userRole = localStorage.getItem("role");
+export default function RequireRole({ role }: { role: UserRole }) {
+  const session = getSession();
 
-  if (userRole !== role) {
-    return <Navigate to="/rooms" replace />;
-  }
+  if (!session) return <Navigate to="/login" replace />;
+  if (session.role !== role) return <Navigate to={homePath(session.role)} replace />;
 
   return <Outlet />;
 }

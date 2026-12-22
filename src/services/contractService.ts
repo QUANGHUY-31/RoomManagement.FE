@@ -1,20 +1,26 @@
 import axiosClient from "../api/axiosClient";
-import type { Contract, ContractSummary, ContractDetailResponse, CreateContractRequest } from "../types/contract";
+import type {
+  Contract, ContractSummary, ContractDetailResponse, CreateContractRequest, EndContractResponse,
+  UpdateContractTenantsRequest, UpdateContractTenantsResponse,
+} from "../types/contract";
 
 export const getContracts = () => {
   return axiosClient.get<Contract[]>("/contracts");
 };
 
-export const getContractDetail = (id: string) => {
+export const getContractDetail = (id: number | string) => {
   return axiosClient.get<ContractDetailResponse>(`/contracts/${id}`);
 };
 
-export const updateEndContract = (id: number) => {
-  return axiosClient.put(`/contracts/end`, {
+export const updateEndContract = (id: number, endDate: string) => {
+  return axiosClient.put<EndContractResponse>("/contracts/end", {
     contractId: id,
-    endDate: new Date().toISOString(),
+    endDate,
   });
 };
+
+export const updateContractTenants = (id: number, data: UpdateContractTenantsRequest) =>
+  axiosClient.put<UpdateContractTenantsResponse>(`/contracts/${id}/tenants`, data);
 
 const normalizeContractStatus = (status?: string, endDate?: string | null) => {
   if (status === "Ended") return "Ended" as const;

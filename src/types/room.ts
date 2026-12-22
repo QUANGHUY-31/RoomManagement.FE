@@ -6,6 +6,10 @@ export interface RoomImage {
   isMain: boolean;
 }
 
+export interface RoomImageItem extends RoomImage {
+  id: number;
+}
+
 export type RoomImageResponse =
   | string
   | {
@@ -48,6 +52,7 @@ export interface RoomDetailModel extends RoomBase {
 export interface RoomDetailResponse extends RoomBase {
   mainImage?: string | null;
   images?: RoomImageResponse[];
+  imageItems?: RoomImageItem[];
   primaryTenant?: Tenant;
   tenants?: Tenant[];
   contractStartDate?: string;
@@ -64,3 +69,6 @@ export interface CreateRoomRequest {
   description?: string;
   imageUrls: string[];
 }
+
+export type UpdateRoomRequest = Pick<RoomBase, "price" | "maxOccupancy" | "description">;
+export type UpdateRoomResponse = UpdateRoomRequest & Pick<RoomBase, "id" | "roomNumber">;

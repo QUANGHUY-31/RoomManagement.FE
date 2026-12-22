@@ -2,56 +2,66 @@ import {
   Zap,
   Droplet,
   Receipt,
+  ExternalLink,
 } from "lucide-react";
 
 import { useEffect, useState } from "react";
 
-import type {
-  Bill,
-  BillStatus,
-} from "../../types/bill";
-
-import {
-  getMyBills,
-} from "../../services/billService";
+import type { BillStatus } from "../../types/bill";
+import { Link, useLocation } from "react-router-dom";
+import { billError, getMyBills, openVnPaySession } from "../../services/billService";
+import { useBillData } from "../../components/bills/useBillData";
+import { countdown, paymentAction, paymentMethodLabel } from "../../components/bills/paymentDisplay";
 
 export default function MyBills() {
-  const [bills, setBills] =
-    useState<Bill[]>([]);
-
-  const [loading, setLoading] =
-    useState(true);
-
-  const [error, setError] =
-    useState<string | null>(null);
-
-  const fetchBills = async () => {
-    try {
-      setLoading(true);
-
-      setError(null);
-
-      const billsData =
-        await getMyBills();
-
-      setBills(billsData);
-    } catch (err) {
-      const errorMessage =
-        err instanceof Error
-          ? err.message
-          : "Lỗi tải dữ liệu hóa đơn";
-
-      setError(errorMessage);
-
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { data, loading, error, receivedAt, refresh } = useBillData(getMyBills, 5000);
+  const bills = data ?? [];
+  const { hash } = useLocation();
+  const targetBillId = bills.find((bill) => hash === `#bill-${bill.id}`)?.id;
+  const [monotonicNow, setMonotonicNow] = useState(() => performance.now());
+  const [paying, setPaying] = useState<number | null>(null);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchBills();
+    const timer = window.setInterval(() => setMonotonicNow(performance.now()), 1000);
+    return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (targetBillId === undefined) return;
+    const row = document.getElementById(`bill-${targetBillId}`);
+    row?.scrollIntoView({ block: "center" });
+    row?.focus({ preventScroll: true });
+  }, [targetBillId]);
+
+  const payOnline = async (billId: number, txnRef?: string) => {
+    if (paying !== null) return;
+    setPaymentError(null);
+
+    // Open during the click so the browser can associate the new tab with the user action.
+    const paymentTab = window.open("", "_blank");
+    if (!paymentTab) {
+      setPaymentError("Trình duyệt đã chặn tab thanh toán. Hãy cho phép mở tab mới rồi thử lại.");
+      return;
+    }
+
+    paymentTab.opener = null;
+    paymentTab.document.title = "Thanh toán VNPAY";
+    if (paymentTab.document.body) {
+      paymentTab.document.body.textContent = "Đang chuẩn bị phiên thanh toán VNPAY…";
+    }
+    setPaying(billId);
+    try {
+      const { url } = await openVnPaySession(billId, txnRef);
+      if (!paymentTab.closed) paymentTab.location.replace(url);
+    } catch (error) {
+      paymentTab.close();
+      setPaymentError(billError(error, "Không mở được phiên thanh toán VNPAY."));
+    } finally {
+      await refresh();
+      setPaying(null);
+    }
+  };
 
   const statusColor = (
     status: BillStatus
@@ -82,7 +92,7 @@ export default function MyBills() {
       </div>
     );
 
-  if (error)
+  if (error && !data)
     return (
       <div className="p-8">
         <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
@@ -95,6 +105,7 @@ export default function MyBills() {
 
   return (
     <div className="p-8">
+      {(paymentError || error) && <p role="alert" className="mb-4 text-red-700">{paymentError ?? error}</p>}
       {/* HEADER */}
       <div className="mb-8">
         <h2 className="text-neutral-900 mb-1">
@@ -176,7 +187,7 @@ export default function MyBills() {
       </div>
 
       {/* TABLE */}
-      <div className="bg-white rounded-lg border border-neutral-200 overflow-hidden">
+      <div className="bg-white rounded-lg border border-neutral-200 overflow-x-auto">
         <table className="w-full">
           <thead>
             <tr className="border-b border-neutral-200 bg-neutral-50">
@@ -212,12 +223,16 @@ export default function MyBills() {
                 Trạng thái
               </th>
 
-              <th className="text-left px-6 py-3 text-sm font-medium text-neutral-700"></th>
+              <th className="text-left px-6 py-3 text-sm font-medium text-neutral-700">Thanh toán</th>
             </tr>
           </thead>
 
           <tbody>
             {bills.map((bill) => {
+              const now = Date.parse(bill.serverTime) + Math.max(0, monotonicNow - (receivedAt ?? monotonicNow));
+              const action = paymentAction(bill, now);
+              const pendingTxnRef = action.pending ? bill.latestVnPay?.txnRef : undefined;
+              const paymentButtonLabel = pendingTxnRef ? "Tiếp tục thanh toán" : action.label;
               const usage =
                 (bill.electricityNew ??
                   0) -
@@ -232,7 +247,9 @@ export default function MyBills() {
               return (
                 <tr
                   key={bill.id}
-                  className="border-b border-neutral-100 hover:bg-neutral-50 transition-colors"
+                  id={`bill-${bill.id}`}
+                  tabIndex={targetBillId === bill.id ? -1 : undefined}
+                  className={`border-b border-neutral-100 transition-colors ${targetBillId === bill.id ? "bg-blue-50" : "hover:bg-neutral-50"}`}
                 >
                   <td className="px-6 py-4">
                     <div className="font-medium text-neutral-900">
@@ -332,6 +349,33 @@ export default function MyBills() {
                         ? "Đã thanh toán"
                         : "Chưa thanh toán"}
                     </div>
+                    {bill.paymentMethod && <p className="mt-1 text-xs text-neutral-600">{paymentMethodLabel[bill.paymentMethod]}</p>}
+                  </td>
+                  <td className="px-6 py-4 min-w-52 text-sm">
+                    {bill.needsReconciliation && <p className="mb-1 text-amber-800">Có giao dịch cần đối soát</p>}
+                    {bill.status === "Unpaid" && (
+                      <div className="space-y-1">
+                        {pendingTxnRef && (
+                          <>
+                            <Link className="text-amber-800 underline" to={"/payment-result?txnRef=" + encodeURIComponent(pendingTxnRef)}>
+                              Đang chờ xác nhận
+                            </Link>
+                            <p className="tabular-nums text-neutral-600">Phiên hết hạn sau {countdown(action.pendingSeconds)}</p>
+                          </>
+                        )}
+                        <button
+                          type="button" disabled={paying !== null} onClick={() => void payOnline(bill.id, pendingTxnRef)}
+                          className="inline-flex items-center gap-2 rounded bg-neutral-900 px-3 py-2 text-white disabled:opacity-50"
+                        >
+                          {paying === bill.id ? "Đang chuyển đến VNPAY…" : paymentButtonLabel}
+                          <ExternalLink size={14} aria-hidden="true" />
+                          <span className="sr-only"> (mở tab mới)</span>
+                        </button>
+                        {!action.pending && action.retrySeconds > 0 && (
+                          <p className="tabular-nums text-neutral-600">Thời gian thử lại {countdown(action.retrySeconds)}</p>
+                        )}
+                      </div>
+                    )}
                   </td>
                 </tr>
               );

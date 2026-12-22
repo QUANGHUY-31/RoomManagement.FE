@@ -60,3 +60,20 @@ export interface CreateContractRequest {
   startDate: string;
   endDate: string;
 }
+
+export interface UpdateContractTenantsRequest {
+  tenantIds: number[];
+  endDate?: string;
+}
+
+export interface UpdateContractTenantsResponse {
+  contractId: number;
+  totalTenants: number;
+  endDate: string | null;
+}
+
+export interface EndContractResponse {
+  contractId: number;
+  roomNumber: string;
+  status: "Ended";
+}

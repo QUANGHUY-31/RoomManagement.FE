@@ -9,13 +9,12 @@ import {
 } from "lucide-react";
 
 import { logout } from "../../services/authService";
+import { getSession } from "../../services/session";
 
 export function Layout() {
   const location = useLocation();
 
-  const role = localStorage.getItem("role");
-
-  const isAdmin = role === "Admin";
+  const isAdmin = getSession()?.role === "Admin";
 
   const isActive = (path: string) => {
     return location.pathname.startsWith(path);

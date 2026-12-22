@@ -1,19 +1,34 @@
 import { useParams, Link } from "react-router-dom";
-import { ArrowLeft, Home, Users, FileText, Receipt, DollarSign, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ArrowLeft, Home, Users, FileText, Receipt, DollarSign, ChevronLeft, ChevronRight, X, ImageOff } from "lucide-react";
 import { useEffect, useState } from "react";
+import { apiError } from "../../api/apiError";
+import { Button } from "../../components/ui/button";
 import { getRoomDetail } from "../../services/roomService";
-import type { RoomDetailModel } from "../../types/room";
+import type { RoomDetailModel, RoomDetailResponse } from "../../types/room";
 import { CreateContractModal } from "../../modals/CreateContractModal";
+import { EditRoomModal } from "../../modals/EditRoomModal";
 import { normalizeRoomImages } from "../../types/roomImages";
+
+function roomDisplayImages(room: RoomDetailResponse) {
+  return normalizeRoomImages(room.imageItems ?? room.images, room.mainImage);
+}
 
 export default function RoomDetail() {
   const { id } = useParams();
+  if (!id) return <p className="p-8">Không tìm thấy phòng.</p>;
+  return <RoomDetailScreen key={id} id={id} />;
+}
+
+function RoomDetailScreen({ id }: { id: string }) {
   const [room, setRoom] = useState<RoomDetailModel | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [showEditModal, setShowEditModal] = useState(false);
   const [currentImageIndex, setCurrentImageIndex] = useState(0); // ✅ thêm
   const [showImageViewer, setShowImageViewer] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false); // tạo hơp đồng ngay từ trang chi tiết phòng
   useEffect(() => {
-    if (!id) return;
+    let current = true;
 
     const fetchData = async () => {
       const r = await getRoomDetail(id);
@@ -23,7 +38,7 @@ export default function RoomDetail() {
         price: r.price,
         maxOccupancy: r.maxOccupancy,
         description: r.description,
-        images: normalizeRoomImages(r.images, r.mainImage),
+        images: roomDisplayImages(r),
         status: r.status,
         contract: r.primaryTenant && r.contractStartDate && r.activeContractId
           ? {
@@ -37,7 +52,7 @@ export default function RoomDetail() {
             isActive: true
           }
           : null,
-        bills: (r.bills || []).map((bill: any) => {
+        bills: (r.bills || []).map((bill) => {
           let monthYear: string;
           if (bill.month && bill.year && bill.month > 0 && bill.year > 0) {
             monthYear = `${bill.month.toString().padStart(2, '0')}/${bill.year}`;
@@ -55,16 +70,22 @@ export default function RoomDetail() {
         })
       };
 
-      setRoom(mapped);
-      setCurrentImageIndex(0); // ✅ reset về ảnh đầu mỗi khi load phòng mới
+      if (current) {
+        setRoom(mapped);
+        setCurrentImageIndex(0);
+        setError(null);
+      }
     };
 
-    fetchData();
+    void fetchData().catch((failure: unknown) => {
+      if (current) setError(apiError(failure, "Không tải được chi tiết phòng."));
+    });
+    return () => { current = false; };
   }, [id]);
 
   // ✅ Slideshow tự động mỗi 3s
   useEffect(() => {
-    if (!room?.images?.length || room.images.length <= 1 || showImageViewer) return;
+    if (!room?.images?.length || room.images.length <= 1 || showImageViewer || showEditModal) return;
 
     const interval = setInterval(() => {
       setCurrentImageIndex((prev) =>
@@ -73,7 +94,7 @@ export default function RoomDetail() {
     }, 3000);
 
     return () => clearInterval(interval); // cleanup khi unmount
-  }, [room?.images, showImageViewer]);
+  }, [room?.images, showImageViewer, showEditModal]);
 
   const handlePreviousImage = () => {
     if (!room?.images.length) return;
@@ -91,7 +112,9 @@ export default function RoomDetail() {
     );
   };
 
-  if (!room) return <div className="p-8">Loading...</div>;
+  if (error) return <p className="p-8 text-red-700" role="alert">{error}</p>;
+  if (!room) return <p className="p-8" role="status">Đang tải chi tiết phòng…</p>;
+  const currentImage = room.images[currentImageIndex]?.imageUrl;
 
   return (
     <div className="p-8">
@@ -107,18 +130,17 @@ export default function RoomDetail() {
 
       {/* ✅ SLIDESHOW */}
       <div className="mb-8 rounded-lg overflow-hidden border border-neutral-200 relative h-80">
-        <button
-          type="button"
-          onClick={() => setShowImageViewer(true)}
-          className="block h-full w-full cursor-zoom-in"
-          aria-label="Xem ảnh phòng"
-        >
-          <img
-            src={room.images[currentImageIndex]?.imageUrl || "/no-image.png"}
-            alt={`Phòng ${room.roomNumber}`}
-            className="w-full h-full object-cover transition-opacity duration-500"
-          />
-        </button>
+        {currentImage ? (
+          <button type="button" onClick={() => setShowImageViewer(true)}
+            className="block h-full w-full cursor-zoom-in" aria-label="Xem ảnh phòng">
+            <img src={currentImage} alt={`Phòng ${room.roomNumber}`}
+              className="w-full h-full object-cover transition-opacity duration-500" />
+          </button>
+        ) : (
+          <div className="flex h-full items-center justify-center gap-2 bg-neutral-100 text-sm text-neutral-600">
+            <ImageOff size={18} aria-hidden="true" /> Phòng chưa có ảnh.
+          </div>
+        )}
         {room.images.length > 1 && (
           <>
             <button
@@ -153,7 +175,7 @@ export default function RoomDetail() {
         )}
       </div>
 
-      {showImageViewer && (
+      {showImageViewer && currentImage && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
           role="dialog"
@@ -184,7 +206,7 @@ export default function RoomDetail() {
           )}
 
           <img
-            src={room.images[currentImageIndex]?.imageUrl || "/no-image.png"}
+            src={currentImage}
             alt={`Phòng ${room.roomNumber}`}
             className="max-h-[90vh] max-w-[92vw] object-contain"
             onClick={(e) => e.stopPropagation()}
@@ -216,8 +238,12 @@ export default function RoomDetail() {
             }`}>
             {room.status === "Occupied" ? "Đã thuê" : "Trống"}
           </div>
+          <Button type="button" variant="outline" onClick={() => { setSuccess(null); setShowEditModal(true); }}>
+            Sửa phòng
+          </Button>
         </div>
         <p className="text-neutral-600">{room.description}</p>
+        {success && <p role="status" className="mt-2 text-sm text-green-700">{success}</p>}
       </div>
 
       {/* INFO */}
@@ -314,7 +340,7 @@ export default function RoomDetail() {
             </div>
 
             <div className="divide-y divide-neutral-100">
-              {room.bills.map((bill: any) => (
+              {room.bills.map((bill) => (
                 <div key={bill.id} className="p-6 flex items-center justify-between">
                   <div>
                     <div className="font-medium text-neutral-900 mb-1">Tháng {bill.monthYear}</div>
@@ -354,6 +380,18 @@ export default function RoomDetail() {
         open={showCreateModal}
         onOpenChange={setShowCreateModal}
       />
+      {showEditModal && (
+        <EditRoomModal key={room.id} id={room.id} onClose={() => setShowEditModal(false)} onGalleryReload={(fresh) => {
+          setRoom((current) => current?.id === fresh.id ? { ...current, images: roomDisplayImages(fresh) } : current);
+          setCurrentImageIndex(0);
+        }} onSaved={(saved) => {
+          setRoom((current) => current?.id === saved.id
+            ? { ...current, ...saved, contract: current.contract && { ...current.contract, roomPrice: saved.price } }
+            : current);
+          setShowEditModal(false);
+          setSuccess("Đã lưu thông tin phòng.");
+        }} />
+      )}
     </div>
 
   );

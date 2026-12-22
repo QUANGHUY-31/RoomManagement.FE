@@ -51,14 +51,14 @@ export const normalizeRoomImages = (
     .filter((image): image is RoomImage => Boolean(image));
 
   const normalizedMainImage = normalizeImageUrl(mainImage);
-  if (
-    normalizedMainImage &&
-    !normalizedImages.some((image) => image.imageUrl === normalizedMainImage)
-  ) {
-    normalizedImages.unshift({
-      imageUrl: normalizedMainImage,
-      isMain: true,
-    });
+  if (normalizedMainImage) {
+    const index = normalizedImages.findIndex((image) => image.imageUrl === normalizedMainImage);
+    if (index < 0) {
+      normalizedImages.unshift({ imageUrl: normalizedMainImage, isMain: true });
+    } else if (index > 0) {
+      normalizedImages.unshift(...normalizedImages.splice(index, 1));
+    }
+    return normalizedImages;
   }
 
   return normalizedImages.sort((a, b) =>

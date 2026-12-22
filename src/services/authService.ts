@@ -1,4 +1,5 @@
 import axiosClient from "../api/axiosClient";
+import { clearSession } from "./session";
 
 import type {
   LoginRequest,
@@ -14,8 +15,7 @@ export const register = (data: RegisterRequest) =>
   axiosClient.post<RegisterResponse>("/auth/register", data);
 
 export const logout = () => {
-  localStorage.removeItem("token");
-  localStorage.removeItem("role");
+  clearSession();
 
   window.location.href = "/login";
 };

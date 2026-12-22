@@ -1,3 +1,5 @@
+export type UserRole = "Admin" | "Tenant";
+
 export interface LoginRequest {
   username: string;
   password: string;
@@ -5,7 +7,7 @@ export interface LoginRequest {
 
 export interface LoginResponse {
   token: string;
-  role: "Admin" | "Staff";
+  role: UserRole;
 }
 
 export interface RegisterRequest {

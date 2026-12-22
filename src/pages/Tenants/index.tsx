@@ -3,16 +3,28 @@ import { useEffect, useState } from "react";
 import {AddTenantModal} from "../../modals/AddTenantModal";
 import { getTenants } from "../../services/tenantService";
 import type { Tenant } from "../../types/tenant";
+import { EditTenantModal } from "../../modals/EditTenantModal";
+import { Button } from "../../components/ui/button";
+import { apiError } from "../../api/apiError";
 
 export default function Tenants() {
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [search, setSearch] = useState("");
   const [showAddModal, setShowAddModal] = useState(false);
+  const [editing, setEditing] = useState<Tenant | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    getTenants().then((res) => {
-      setTenants(res.data);
-    });
+    let current = true;
+    getTenants()
+      .then((res) => { if (current) setTenants(res.data); })
+      .catch((failure: unknown) => {
+        if (current) setError(apiError(failure, "Không tải được danh sách người thuê."));
+      })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
   }, []);
 
   const filteredTenants = tenants.filter((tenant) => {
@@ -54,8 +66,12 @@ export default function Tenants() {
         />
       </div>
 
+      {loading && <p className="mb-4 text-neutral-600" role="status">Đang tải danh sách người thuê…</p>}
+      {error && <p className="mb-4 text-red-700" role="alert">{error}</p>}
+      {success && <p className="mb-4 text-green-700" role="status">{success}</p>}
+
       {/* TABLE */}
-      <div className="bg-white rounded-lg border overflow-hidden">
+      <div className="bg-white rounded-lg border overflow-x-auto">
         <table className="w-full">
           <thead>
             <tr className="bg-neutral-50 border-b">
@@ -64,6 +80,7 @@ export default function Tenants() {
               <th className="px-6 py-3 text-left">SĐT</th>
               <th className="px-6 py-3 text-left">Phòng hiện tại</th>
               <th className="px-6 py-3 text-left">Ngày tạo</th>
+              <th className="px-6 py-3 text-left">Thao tác</th>
             </tr>
           </thead>
 
@@ -105,6 +122,12 @@ export default function Tenants() {
                 <td className="px-6 py-4 text-sm text-gray-600">
                   {new Date(tenant.createdAt).toLocaleDateString("vi-VN")}
                 </td>
+                <td className="px-6 py-4">
+                  <Button type="button" variant="outline" size="sm" aria-label={`Sửa ${tenant.name}`}
+                    onClick={() => { setSuccess(null); setEditing(tenant); }}>
+                    Sửa
+                  </Button>
+                </td>
 
               </tr>
             ))}
@@ -116,6 +139,13 @@ export default function Tenants() {
         open={showAddModal}
         onOpenChange={setShowAddModal}
       />
+      {editing && (
+        <EditTenantModal tenant={editing} onClose={() => setEditing(null)} onSaved={(saved) => {
+          setTenants((current) => current.map((tenant) => tenant.id === saved.id ? { ...tenant, ...saved } : tenant));
+          setEditing(null);
+          setSuccess("Đã lưu thông tin người thuê.");
+        }} />
+      )}
     </div>
   );
 }

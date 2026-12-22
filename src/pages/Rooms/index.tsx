@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Plus, Search, Trash2 } from "lucide-react";
+import { ImageOff, Plus, Search, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AddRoomModal } from "../../modals/AddRoomModal";
 import { DeleteRoomModal } from "../../modals/DeleteRoomModal";
@@ -132,10 +132,14 @@ export default function Rooms() {
           >
             <Link to={`/rooms/${room.id}`}>
               <div className="aspect-[4/3] overflow-hidden bg-neutral-100 relative">
-                <img
-                  src={room.image || "/no-image.png"}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                />
+                {room.image ? (
+                  <img src={room.image} alt={`Phòng ${room.roomNumber}`}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                ) : (
+                  <div className="flex h-full items-center justify-center gap-2 text-sm text-neutral-600">
+                    <ImageOff size={17} aria-hidden="true" /> Chưa có ảnh
+                  </div>
+                )}
                 <div className={`absolute top-3 right-3 px-2 py-1 rounded border text-xs font-medium backdrop-blur-sm ${statusColor(room.status)}`}>
                   {room.status === "Occupied" ? "Đã thuê" : "Trống"}
                 </div>

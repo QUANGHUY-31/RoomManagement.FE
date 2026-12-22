@@ -5,39 +5,38 @@ import {
   Droplet,
   Receipt,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { Link } from "react-router-dom";
 import { CreateBillModal } from "../../modals/CreateBillModal";
 import type { Bill, BillStatus } from "../../types/bill";
-import { getBills, updateBillStatus } from "../../services/billService";
-
+import { getBillDetail, getBills } from "../../services/billService";
+import { useBillData } from "../../components/bills/useBillData";
+import { money, paymentMethodLabel } from "../../components/bills/paymentDisplay";
+import CashPaymentDialog from "../../components/bills/CashPaymentDialog";
+import EditBillDialog from "../../components/bills/EditBillDialog";
 
 export default function Bills() {
-  const [bills, setBills] = useState<Bill[]>([]);
+  const { data, error, loading, refresh, updateData } = useBillData(getBills);
+  const bills = data ?? [];
   const [filter, setFilter] = useState<"all" | BillStatus>("all");
   const [search, setSearch] = useState("");
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [paymentLoading, setPaymentLoading] = useState<number | null>(null);
+  const [cashBillId, setCashBillId] = useState<number | null>(null);
+  const [editBillId, setEditBillId] = useState<number | null>(null);
+  const [success, setSuccess] = useState<{ message: string; billId: number; reconcile: boolean } | null>(null);
 
-  const fetchBills = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const billsData = await getBills();
-      setBills(billsData);
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : "Lỗi tải dữ liệu hóa đơn";
-      setError(errorMessage);
-      console.error("Lỗi fetch hóa đơn:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchBills();
-  }, []);
+  function afterSave(saved: Bill, message: string) {
+    setCashBillId(null);
+    setEditBillId(null);
+    updateData((current) => current.map((bill) => bill.id === saved.id ? saved : bill));
+    setSuccess({ message, billId: saved.id, reconcile: saved.needsReconciliation });
+    void refresh();
+    void getBillDetail(saved.id).then(({ bill }) => {
+      if (bill.needsReconciliation) {
+        setSuccess((current) => current?.billId === saved.id ? { ...current, reconcile: true } : current);
+      }
+    }).catch(() => { /* Danh sách và trang chi tiết vẫn tải dữ liệu theo cơ chế hiện có. */ });
+  }
 
   const filteredBills = bills.filter((bill) => {
     const matchesFilter =
@@ -56,18 +55,6 @@ export default function Bills() {
       : "bg-amber-50 text-amber-700 border-amber-200";
   };
 
-  const handleConfirmPayment = async (billId: number) => {
-    try {
-      setPaymentLoading(billId);
-      await updateBillStatus(billId);
-      const updatedBills = bills.map((bill) => bill.id === billId ? { ...bill, status: "Paid" as const } : bill);
-      setBills(updatedBills);
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : "Lỗi cập nhật thanh toán";
-      alert(errorMessage); console.error("Lỗi thanh toán:", err);
-    } finally { setPaymentLoading(null); }
-  };
-
   const totalUnpaid = bills
     .filter((b) => b.status === "Unpaid")
     .reduce((sum, b) => sum + b.total, 0);
@@ -78,6 +65,13 @@ export default function Bills() {
 
   return (
     <div className="p-8">
+      {success && (
+        <p role="status" className="mb-4 text-sm text-green-700">
+          {success.message} {success.reconcile && (
+            <Link className="text-amber-800 underline" to={`/bills/${success.billId}#transactions`}>Xem giao dịch cần đối soát</Link>
+          )}
+        </p>
+      )}
       {/* ERROR MESSAGE */}
       {error && (
         <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
@@ -223,7 +217,7 @@ export default function Bills() {
           </div>
 
           {/* TABLE */}
-          <div className="bg-white rounded-lg border border-neutral-200 overflow-hidden">
+          <div className="bg-white rounded-lg border border-neutral-200 overflow-x-auto">
             <table className="w-full ">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50">
@@ -332,17 +326,27 @@ export default function Bills() {
                             ? "Đã thanh toán"
                             : "Chưa thanh toán"}
                         </div>
+                        {bill.paymentMethod && <p className="mt-1 text-xs text-neutral-600">{paymentMethodLabel[bill.paymentMethod]}</p>}
                       </td>
                       <td className="px-6 py-4">
-                        {bill.status === "Unpaid" && (
-                          <button
-                            onClick={() => handleConfirmPayment(bill.id)}
-                            disabled={paymentLoading === bill.id}
-                            className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            {paymentLoading === bill.id ? "Đang xử lý..." : "Xác nhận thanh toán"}
-                          </button>
-                        )}
+                        <div className="flex min-w-48 flex-col items-start gap-2 text-sm">
+                          <Link to={"/bills/" + bill.id} className="underline">Chi tiết #{bill.id}</Link>
+                          {bill.latestVnPay?.status === "Pending" && (
+                            <p className="text-amber-800">VNPAY đang chờ xác nhận</p>
+                          )}
+                          {bill.needsReconciliation && <p className="text-amber-800">Cần đối soát VNPAY</p>}
+                          {bill.status === "Unpaid" && bill.latestVnPay?.status !== "Pending" && (
+                            <button type="button" className="underline" onClick={() => { setSuccess(null); setEditBillId(bill.id); }}>
+                              Sửa hóa đơn
+                            </button>
+                          )}
+                          {bill.status === "Unpaid" && (
+                            <button type="button" onClick={() => { setSuccess(null); setCashBillId(bill.id); }}
+                              className="rounded bg-green-700 px-3 py-1.5 text-white hover:bg-green-800">
+                              Xác nhận đã nhận tiền mặt
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -352,10 +356,18 @@ export default function Bills() {
             </table>
           </div>
 
+          {cashBillId !== null && (
+            <CashPaymentDialog key={cashBillId} billId={cashBillId} onClose={() => setCashBillId(null)} onRefresh={refresh}
+              onConfirmed={(bill) => afterSave(bill, `Đã ghi nhận ${money(bill.total)} tiền mặt cho hóa đơn #${bill.id}.`)} />
+          )}
+          {editBillId !== null && (
+            <EditBillDialog key={editBillId} billId={editBillId} onClose={() => setEditBillId(null)} onRefresh={refresh}
+              onSaved={(bill) => afterSave(bill, `Đã sửa hóa đơn #${bill.id}. Tổng tiền ${money(bill.total)}.`)} />
+          )}
           <CreateBillModal
             open={showCreateModal}
             onOpenChange={setShowCreateModal}
-            onBillCreated={fetchBills}
+            onBillCreated={refresh}
           />
         </>
       )}

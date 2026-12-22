@@ -1,25 +1,22 @@
 import { useState } from "react";
 import { login } from "../../services/authService";
-import { Link, Navigate } from "react-router-dom";
+import { getSession, homePath } from "../../services/session";
+import type { UserRole } from "../../types/auth";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
 
 export default function Login() {
-  // 🔥 Nếu đã login thì redirect luôn
-const token = localStorage.getItem("token");
-const role = localStorage.getItem("role");
-
-if (token) {
-  return (
-    <Navigate
-      to={role === "Admin" ? "/dashboard" : "/my-room"}
-      replace
-    />
-  );
-}
-
+  const [params] = useSearchParams();
+  const returnTo = params.get("returnTo");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const destination = (role: UserRole) =>
+    role === "Tenant" && returnTo?.startsWith("/payment-result?") ? returnTo : homePath(role);
+
+  const session = getSession();
+  if (session) return <Navigate to={destination(session.role)} replace />;
 
   const handleLogin = async () => {
     try {
@@ -33,12 +30,7 @@ if (token) {
       localStorage.setItem("token", res.data.token);
       localStorage.setItem("role", res.data.role);
 
-      // 🔥 Redirect theo role
-      if (res.data.role === "Admin") {
-        window.location.href = "/dashboard";
-      } else {
-        window.location.href = "/my-room";
-      }
+      window.location.href = destination(res.data.role);
     } catch (err: unknown) {
       if (axios.isAxiosError(err)) {
         if (!err.response) {
